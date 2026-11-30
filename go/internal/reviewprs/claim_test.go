@@ -280,11 +280,17 @@ func TestRelease(t *testing.T) {
 		state, c := t.TempDir(), asking(t)
 		spec := take(t, c, holder(state, 10, "s1", epoch))
 
-		if got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{spec}); len(got) != 0 {
+		specs, got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{spec})
+		if len(got) != 0 {
 			t.Errorf("Release warnings = %q, want none", got)
 		}
 		if !unclaimedNow(t, c, state, epoch) {
 			t.Error("the pull request is still claimed after the release")
+		}
+		want := spec
+		want.TakenAt = epoch
+		if diff := cmp.Diff([]reviewprs.Spec{want}, specs); diff != "" {
+			t.Errorf("Release specs (-want +got):\n%s", diff)
 		}
 	})
 
@@ -299,9 +305,12 @@ func TestRelease(t *testing.T) {
 		later := epoch.Add(time.Hour + time.Minute)
 		take(t, c, holder(state, 10, "s1", later))
 
-		got := reviewprs.Release(holder(state, 10, "s1", later), []reviewprs.Spec{first})
+		specs, got := reviewprs.Release(holder(state, 10, "s1", later), []reviewprs.Spec{first})
 		if len(got) != 1 || !strings.Contains(got[0], "acme/foo#100") {
 			t.Errorf("Release warnings = %q, want one line naming acme/foo#100", got)
+		}
+		if diff := cmp.Diff([]reviewprs.Spec{first}, specs); diff != "" {
+			t.Errorf("Release specs (-want +got), want no claim time:\n%s", diff)
 		}
 		if unclaimedNow(t, c, state, later) {
 			t.Error("the release removed the claim taken over since")
@@ -316,8 +325,12 @@ func TestRelease(t *testing.T) {
 
 		// The token was lost on the way, which a warning makes visible.
 		bare := reviewprs.Spec{Owner: "acme", Repo: "foo", Number: 100}
-		if got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{bare}); len(got) != 1 || !strings.Contains(got[0], "acme/foo#100") {
+		specs, got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{bare})
+		if len(got) != 1 || !strings.Contains(got[0], "acme/foo#100") {
 			t.Errorf("Release warnings = %q, want one line naming acme/foo#100", got)
+		}
+		if diff := cmp.Diff([]reviewprs.Spec{bare}, specs); diff != "" {
+			t.Errorf("Release specs (-want +got), want no claim time:\n%s", diff)
 		}
 		if unclaimedNow(t, c, state, epoch) {
 			t.Error("a spec naming no claim released one")
@@ -330,8 +343,12 @@ func TestRelease(t *testing.T) {
 		for _, claim := range []string{"x", ""} {
 			state := t.TempDir()
 			spec := reviewprs.Spec{Owner: "acme", Repo: "foo", Number: 100, Claim: claim}
-			if got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{spec}); len(got) != 0 {
+			specs, got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{spec})
+			if len(got) != 0 {
 				t.Errorf("Release(%v) warnings = %q, want none", spec, got)
+			}
+			if diff := cmp.Diff([]reviewprs.Spec{spec}, specs); diff != "" {
+				t.Errorf("Release(%v) specs (-want +got), want no claim time:\n%s", spec, diff)
 			}
 			// Naming no claim only reads, as pending without --claim does.
 			if got := tree(t, state); claim == "" && len(got) != 0 {
@@ -354,7 +371,7 @@ func TestRelease(t *testing.T) {
 		}
 		for _, claim := range []string{"x", ""} {
 			spec := reviewprs.Spec{Owner: "acme", Repo: "foo", Number: 100, Claim: claim}
-			if got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{spec}); len(got) != 1 {
+			if _, got := reviewprs.Release(holder(state, 10, "s1", epoch), []reviewprs.Spec{spec}); len(got) != 1 {
 				t.Errorf("Release(%v) warnings = %q, want one line", spec, got)
 			}
 		}
@@ -364,7 +381,7 @@ func TestRelease(t *testing.T) {
 		t.Parallel()
 
 		spec := reviewprs.Spec{Owner: "acme", Repo: "foo", Number: 100, Claim: "x"}
-		if got := reviewprs.Release(holder("", 10, "s1", epoch), []reviewprs.Spec{spec}); len(got) != 1 {
+		if _, got := reviewprs.Release(holder("", 10, "s1", epoch), []reviewprs.Spec{spec}); len(got) != 1 {
 			t.Errorf("Release warnings = %q, want one line", got)
 		}
 	})

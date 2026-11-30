@@ -64,7 +64,7 @@ func reviewVerifyCmd(deps Deps) *cobra.Command {
 			// Released before GitHub is read: the review is over once the
 			// caller asks, and a claim kept through a failed read would park
 			// the pull request until it went stale.
-			released := reviewprs.Release(claimOptions(), specs)
+			specs, released := reviewprs.Release(claimOptions(), specs)
 
 			client, err := deps.NewClient()
 			if err != nil {

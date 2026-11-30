@@ -158,12 +158,16 @@ func wanted(reviews []review, me, author string) bool {
 	return !others || mine
 }
 
-// Result is whether one pull request carries a review by this user.
+// Result is whether one pull request carries a review this run posted.
 type Result struct {
 	Owner  string `json:"owner"`
 	Repo   string `json:"repo"`
 	Number int    `json:"number"`
-	// False means the review that was reported as posted did not reach GitHub.
+	// Whether the pull request carries a submitted review by this user — not a
+	// PENDING one — submitted at or after the time the claim named was taken.
+	// Where there is no claim time (no claim named, or the claim named was not
+	// the stored one) it is whether there is any such review, and true then
+	// comes with a warning. False means no review from this run reached GitHub.
 	Posted bool `json:"posted"`
 }
 
@@ -173,32 +177,41 @@ type Verification struct {
 	// At least one pull request could not be checked, and it is absent from
 	// results rather than reported as unposted — not knowing is a third answer.
 	Degraded bool `json:"degraded"`
-	// What could not be checked, and each claim that was not released: a claim
-	// other than the one named — taken over since — is left in place, and a pull
-	// request named without a claim that still has a live one is reported. A
-	// claim left behind does not make the run degraded.
+	// What could not be checked, each posted: true that rests on any review by
+	// this user rather than on one submitted after the claim was taken, and each
+	// claim that was not released: a claim other than the one named — taken over
+	// since — is left in place, and a pull request named without a claim that
+	// still has a live one is reported. A claim left behind does not make the
+	// run degraded.
 	Warnings []string `json:"warnings"`
 }
 
-// Spec names one pull request on the command line.
+// Spec names one pull request on the command line, and carries the time of the
+// claim Release released for it.
 type Spec struct {
 	Owner  string
 	Repo   string
 	Number int
 	// Claim is the claim to release, empty where the caller names none.
 	Claim string
+	// TakenAt is when the claim named was taken, set by Release when that
+	// claim was the stored one; zero where there is no claim time.
+	TakenAt time.Time
 }
 
 func (s Spec) String() string { return fmt.Sprintf("%s/%s#%d", s.Owner, s.Repo, s.Number) }
 
 // VerifyPosted checks that each named pull request carries a review by this
-// user.
+// user that this run posted.
 //
-// The question it answers is "is there one", not "was one just posted": the
-// listing above drops a pull request this user has already reviewed, so a
-// review that exists at all is one this run left behind. Without this check a
-// subagent that reported success without posting would leave the same pull
-// request to be reviewed again on every iteration of the loop.
+// A spec with a claim time asks for a review submitted at or after it: the
+// pull request may carry this user's earlier reviews, since the listing keeps
+// a pull request whose author asked this user again. A spec without one — no
+// claim named, or the claim named was not the stored one — can only ask
+// whether there is any review by this user, and an answer of yes says so in a
+// warning. Without this check a subagent that reported success without posting
+// would leave the same pull request to be reviewed again on every iteration of
+// the loop.
 func VerifyPosted(ctx context.Context, c *ghapi.Client, specs []Spec) (Verification, error) {
 	// Not the cached user: this runs once at the end of a loop iteration, and
 	// a day-old answer to who is posting is not worth the risk of verifying
@@ -216,22 +229,36 @@ func VerifyPosted(ctx context.Context, c *ghapi.Client, specs []Spec) (Verificat
 			out.Warnings = append(out.Warnings, fmt.Sprintf("failed to fetch reviews for %s", s))
 			continue
 		}
+		p := posted(reviews, me, s.TakenAt)
+		if p && s.TakenAt.IsZero() {
+			out.Warnings = append(out.Warnings, fmt.Sprintf("posted for %s rests on any review by this user, not on one submitted after the claim was taken: there is no claim time to compare with", s))
+		}
 		out.Results = append(out.Results, Result{
 			Owner: s.Owner, Repo: s.Repo, Number: s.Number,
-			Posted: posted(reviews, me),
+			Posted: p,
 		})
 	}
 	return out, nil
 }
 
-// posted reports whether any of the reviews is a submitted one by me.
+// posted reports whether any of the reviews is a submitted one by me,
+// submitted no earlier than since when since is not zero.
 //
 // A PENDING review is a draft only its author can see, left behind by a POST
 // with no event. Counting it would report a review that nobody else can read as
-// delivered, which is the failure this check exists to catch.
-func posted(reviews []review, me string) bool {
+// delivered, which is the failure this check exists to catch. since is cut to
+// the second, the precision GitHub reports submitted_at in, and a review with
+// no submission time is not counted against it.
+func posted(reviews []review, me string, since time.Time) bool {
+	since = since.Truncate(time.Second)
 	for _, r := range reviews {
-		if r.User.Login == me && r.State != "PENDING" {
+		if r.User.Login != me || r.State == "PENDING" {
+			continue
+		}
+		if since.IsZero() {
+			return true
+		}
+		if r.SubmittedAt != nil && !r.SubmittedAt.Before(since) {
 			return true
 		}
 	}
@@ -256,7 +283,9 @@ type searchItem struct {
 // needs.
 type review struct {
 	State string `json:"state"`
-	User  struct {
+	// SubmittedAt is null for a PENDING review.
+	SubmittedAt *time.Time `json:"submitted_at"`
+	User        struct {
 		Login string `json:"login"`
 		// Type tells a person from a bot. Copilot, github-actions and
 		// CodeRabbit all review, and none of them is the human review this
