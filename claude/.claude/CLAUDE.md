@@ -15,7 +15,7 @@
   - ブランチ作成: `git switch -c branch-name`
   - ブランチ切り替え: `git switch branch-name`
   - ファイル復元: `git restore file`
-- **ghコマンド（書き込み系）**: 対象リポジトリをコマンド上で明示し（`-R owner/repo`）、複数行の本文はファイルへ Write して `--body-file` 等のファイル用フラグで渡す。`~/.local/shims/gh`（PATH 上の shim）が書き込み系を検査し、違反は `exit 78` でブロックする。ブロック時は stderr の理由と `Fix:` に従って再実行する
+- **ghコマンド（書き込み系）**: 対象リポジトリをコマンド上で明示し（`-R owner/repo`）、複数行の本文はファイルへ Write して `--body-file` 等のファイル用フラグで渡す。`~/.local/shims/gh`（PATH 上の shim）が検査し、違反は `exit 78` でブロックする。ブロック時は stderr の理由と `Fix:` に従って再実行する
 - **PR/Issue 作成時は自分をアサイン**: `gh pr create` / `gh issue create` では `--assignee @me` を付けて作成者自身をアサインする（担当者が明示されないと後追いしにくいため）
 - **エラーハンドリング**: 戻り値を使わないエラーは条件文内で処理する（Go: `if _, err := f(); err != nil`）、エラーオブジェクトを使わない場合は parameterless catch を使う（TypeScript）
 - **マークダウン記法（GitHub）**: Issue・PR説明・コメント・README等に文章を書く際の記法
