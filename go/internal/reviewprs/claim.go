@@ -235,11 +235,11 @@ func writeClaim(path string, c claim) error {
 // claim: a claim whose token was lost on the way would otherwise stay until it
 // went stale without anyone hearing of it.
 func Release(o ClaimOptions, specs []Spec) ([]Spec, []string) {
-	named := false
+	var named []int
 	var warnings []string
-	for _, s := range specs {
+	for i, s := range specs {
 		if s.Claim != "" {
-			named = true
+			named = append(named, i)
 			continue
 		}
 		// Read only, as a pending without --claim reads: nothing is released
@@ -255,7 +255,7 @@ func Release(o ClaimOptions, specs []Spec) ([]Spec, []string) {
 			warnings = append(warnings, fmt.Sprintf("%s has a live claim, but no claim was named to release", s))
 		}
 	}
-	if !named {
+	if len(named) == 0 {
 		return specs, warnings
 	}
 
@@ -265,10 +265,8 @@ func Release(o ClaimOptions, specs []Spec) ([]Spec, []string) {
 	}
 	defer release()
 	out := slices.Clone(specs)
-	for i, s := range out {
-		if s.Claim == "" {
-			continue
-		}
+	for _, i := range named {
+		s := out[i]
 		path, c, err := o.lookup(s.Owner, s.Repo, s.Number)
 		if err != nil {
 			warnings = append(warnings, err.Error())

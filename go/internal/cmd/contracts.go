@@ -736,12 +736,10 @@ keeps its claim, and the argument is reported in warnings. An argument with no
 @<claim> releases nothing, and is reported in warnings when its pull request
 has a live claim.
 
-posted counts only a review by this user submitted at or after the time the
-claim named was taken, so an earlier review on a pull request whose author
-asked this user again does not count. Where there is no claim time — no
-@<claim>, or a claim that was not the stored one: none, another's, or
-unreadable — posted is whether there is any review by this user, and a true
-answer is reported in warnings as resting on any review.`,
+posted counts only a review submitted at or after the claim named was taken,
+so an earlier review on a pull request whose author asked this user again does
+not count. An argument with no claim time — no @<claim>, or a claim that was
+not the stored one — falls back to any review, as posted describes.`,
 		blocks:   []block{prints(reflect.TypeFor[reviewprs.Verification]())},
 		statuses: with(),
 	},

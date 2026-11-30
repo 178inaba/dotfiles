@@ -177,9 +177,8 @@ type Verification struct {
 	// At least one pull request could not be checked, and it is absent from
 	// results rather than reported as unposted — not knowing is a third answer.
 	Degraded bool `json:"degraded"`
-	// What could not be checked, each posted: true that rests on any review by
-	// this user rather than on one submitted after the claim was taken, and each
-	// claim that was not released: a claim other than the one named — taken over
+	// What could not be checked, each posted: true with no claim time to
+	// compare with, and each claim that was not released: a claim other than the one named — taken over
 	// since — is left in place, and a pull request named without a claim that
 	// still has a live one is reported. A claim left behind does not make the
 	// run degraded.
@@ -204,12 +203,9 @@ func (s Spec) String() string { return fmt.Sprintf("%s/%s#%d", s.Owner, s.Repo, 
 // VerifyPosted checks that each named pull request carries a review by this
 // user that this run posted.
 //
-// A spec with a claim time asks for a review submitted at or after it: the
-// pull request may carry this user's earlier reviews, since the listing keeps
-// a pull request whose author asked this user again. A spec without one — no
-// claim named, or the claim named was not the stored one — can only ask
-// whether there is any review by this user, and an answer of yes says so in a
-// warning. Without this check a subagent that reported success without posting
+// The claim time is what tells this run's review from an earlier one: the
+// listing keeps a pull request whose author asked this user again. Without
+// this check a subagent that reported success without posting
 // would leave the same pull request to be reviewed again on every iteration of
 // the loop.
 func VerifyPosted(ctx context.Context, c *ghapi.Client, specs []Spec) (Verification, error) {
