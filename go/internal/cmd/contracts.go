@@ -722,9 +722,8 @@ fails when there is no state directory to keep claims in.`,
 	"review verify": {
 		intro: `Check that this user's review reached each pull request.
 
-The same judgement ` + "`ccx review pending`" + ` makes, asked from the other end: a
-subagent that reported posting a review and did not would otherwise leave the
-loop believing the work was done.
+A subagent that reported posting a review and did not would otherwise leave
+the loop believing the work was done.
 
 Each argument names one pull request as <owner>/<repo>#<number>, and may add
 @<claim> — the claim ` + "`ccx review pending --claim`" + ` handed out for it.

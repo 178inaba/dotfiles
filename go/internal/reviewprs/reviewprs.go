@@ -178,10 +178,10 @@ type Verification struct {
 	// results rather than reported as unposted — not knowing is a third answer.
 	Degraded bool `json:"degraded"`
 	// What could not be checked, each posted: true with no claim time to
-	// compare with, and each claim that was not released: a claim other than the one named — taken over
-	// since — is left in place, and a pull request named without a claim that
-	// still has a live one is reported. A claim left behind does not make the
-	// run degraded.
+	// compare with, and each claim that was not released: a claim other than
+	// the one named — taken over since — is left in place, and a pull request
+	// named without a claim that still has a live one is reported. A claim left
+	// behind does not make the run degraded.
 	Warnings []string `json:"warnings"`
 }
 
@@ -205,9 +205,8 @@ func (s Spec) String() string { return fmt.Sprintf("%s/%s#%d", s.Owner, s.Repo, 
 //
 // The claim time is what tells this run's review from an earlier one: the
 // listing keeps a pull request whose author asked this user again. Without
-// this check a subagent that reported success without posting
-// would leave the same pull request to be reviewed again on every iteration of
-// the loop.
+// this check a subagent that reported success without posting would leave the
+// same pull request to be reviewed again on every iteration of the loop.
 func VerifyPosted(ctx context.Context, c *ghapi.Client, specs []Spec) (Verification, error) {
 	// Not the cached user: this runs once at the end of a loop iteration, and
 	// a day-old answer to who is posting is not worth the risk of verifying
