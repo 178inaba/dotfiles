@@ -3,8 +3,9 @@
 export PATH := /opt/homebrew/bin:$(PATH)
 
 PACKAGES := tmux git vim zsh claude ghostty herdr
+HERDR_SKILL := claude/.claude/skills/herdr/SKILL.md
 
-.PHONY: install bundle stow mise build
+.PHONY: install bundle herdr-skill stow mise build
 
 # Every step is idempotent, so the same target serves a fresh machine and a pull.
 install: bundle
@@ -13,10 +14,18 @@ install: bundle
 bundle:
 	brew bundle install
 
+# herdr ships its agent skill inside the binary, so the copy has to be the one the
+# installed herdr prints. Written through a temporary file so that a failing
+# `herdr --skill` leaves an existing SKILL.md untouched and creates none.
+herdr-skill:
+	mkdir -p $(dir $(HERDR_SKILL))
+	herdr --skill > $(HERDR_SKILL).tmp || { rm -f $(HERDR_SKILL).tmp; exit 1; }
+	mv $(HERDR_SKILL).tmp $(HERDR_SKILL)
+
 # herdr keeps its sockets, logs and session state next to config.toml, so
 # ~/.config/herdr has to be a real directory: stow would otherwise fold it into
 # a symlink and herdr would write all of that into this repository.
-stow:
+stow: herdr-skill
 	mkdir -p ~/.config/herdr
 	stow -R $(PACKAGES)
 
