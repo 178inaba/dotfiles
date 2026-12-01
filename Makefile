@@ -15,11 +15,11 @@ bundle:
 	brew bundle install
 
 # herdr ships its agent skill inside the binary, so the copy has to be the one the
-# installed herdr prints. Written through a temporary file so that a failing
-# `herdr --skill` leaves an existing SKILL.md untouched and creates none.
+# installed herdr prints. Written through a temporary file so that a failing or
+# empty `herdr --skill` leaves an existing SKILL.md untouched and creates none.
 herdr-skill:
 	mkdir -p $(dir $(HERDR_SKILL))
-	herdr --skill > $(HERDR_SKILL).tmp || { rm -f $(HERDR_SKILL).tmp; exit 1; }
+	herdr --skill > $(HERDR_SKILL).tmp && test -s $(HERDR_SKILL).tmp || { rm -f $(HERDR_SKILL).tmp; exit 1; }
 	mv $(HERDR_SKILL).tmp $(HERDR_SKILL)
 
 # herdr keeps its sockets, logs and session state next to config.toml, so
