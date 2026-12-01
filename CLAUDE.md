@@ -24,6 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `deep-review` の命名: Claude Code 2.1.146 以降は組み込み `/code-review`・`/simplify` と区別するため `deep-review` としている
 - `worktree-resolution` / `finding-triage` / `finding-severity` / `fresh-reader-verification` / `pr-reading` は他スキルから起動される共有知識スキルで、ユーザー直接起動は不可
 - `rdsh` / `slio` / `atlio` は本リポジトリにコピーを置かず、`settings.json` の `enabledPlugins` で有効化した各 CLI リポジトリのプラグインから供給される（仕様の正は upstream の `skills/<name>/SKILL.md`、呼び出しは plugin 名で namespace され `/rdsh:rdsh` 等になる）
+- `herdr` は git で追跡しない生成物で、`make herdr-skill` が書き出す。正はインストール済みの herdr バイナリ（`herdr --skill`）で、手で編集しない
 
 ### コンテキストの置き場所
 

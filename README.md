@@ -20,12 +20,15 @@ $ rdsh auth login
 $ slio auth login
 ```
 
-`make install` installs or upgrades the Brewfile packages, stows the packages
-listed in the `Makefile`, fetches the golangci-lint version `go/.tool-versions`
-pins, and builds `ccx` and the `gh` shim — see `Makefile` and `Brewfile` for what
-each step does and why. `zsh -l` must come before the `auth login` commands: it is
-what puts the just-installed `gh`, `atlio`, `rdsh` and `slio` on `PATH`
-(`zsh/.zprofile` only takes effect in a shell started after `stow`).
+`make install` installs or upgrades the Brewfile packages, writes the Claude Code
+`herdr` skill from the installed herdr (`herdr --skill`, not tracked in git), stows
+the packages listed in the `Makefile`, fetches the golangci-lint version
+`go/.tool-versions` pins, and builds `ccx` and the `gh` shim — see `Makefile` and
+`Brewfile` for what each step does and why. After upgrading herdr some other way,
+`make herdr-skill` rewrites the skill on its own. `zsh -l` must come before the
+`auth login` commands: it is what puts the just-installed `gh`, `atlio`, `rdsh`
+and `slio` on `PATH` (`zsh/.zprofile` only takes effect in a shell started after
+`stow`).
 
 ### Claude Code plugins
 
