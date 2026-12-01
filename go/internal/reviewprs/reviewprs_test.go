@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -117,6 +118,12 @@ func hit(owner, repo string, number int, author string) string {
 // by renders one review.
 func by(login, kind, state string) string {
 	return fmt.Sprintf(`{"state":%q,"user":{"login":%q,"type":%q}}`, state, login, kind)
+}
+
+// byAt renders one submitted review, submitted at at.
+func byAt(login, kind, state string, at time.Time) string {
+	return fmt.Sprintf(`{"state":%q,"submitted_at":%q,"user":{"login":%q,"type":%q}}`,
+		state, at.Format(time.RFC3339), login, kind)
 }
 
 func page(reviews ...string) string { return "[" + strings.Join(reviews, ",") + "]" }
@@ -307,39 +314,116 @@ func TestListPendingFails(t *testing.T) {
 func TestVerifyPosted(t *testing.T) {
 	t.Parallel()
 
-	specs := []reviewprs.Spec{
-		{Owner: "acme", Repo: "foo", Number: 100},
-		{Owner: "acme", Repo: "bar", Number: 101},
-		{Owner: "acme", Repo: "baz", Number: 102},
-		{Owner: "acme", Repo: "multi", Number: 300},
-		{Owner: "acme", Repo: "pending", Number: 400},
+	// The claim was taken half a second into 09:00:00; GitHub keeps whole
+	// seconds, so a review submitted at 09:00:00 is one submitted at the
+	// claim time.
+	taken := epoch.Add(500 * time.Millisecond)
+	before, after := epoch.Add(-time.Hour), epoch.Add(5*time.Minute)
+	claimed := func(repo string, number int) reviewprs.Spec {
+		return reviewprs.Spec{Owner: "acme", Repo: repo, Number: number, Claim: "x", TakenAt: taken}
 	}
-	_, c := serve(t, fixtures{
-		login: "me",
-		reviews: map[string][]string{
-			"acme/foo/100": {page(by("someone", "User", "APPROVED"), by("me", "User", "COMMENTED"))},
-			"acme/bar/101": {page(by("someone", "User", "APPROVED"), by("copilot", "Bot", "COMMENTED"))},
-			// acme/baz/102 has no reviews at all.
-			"acme/multi/300": {page(by("someone", "User", "APPROVED")), page(by("me", "User", "COMMENTED"))},
-			// A draft only its author can see, left by a POST with no event.
-			"acme/pending/400": {page(by("me", "User", "PENDING"))},
+	bare := func(repo string, number int) reviewprs.Spec {
+		return reviewprs.Spec{Owner: "acme", Repo: repo, Number: number}
+	}
+
+	tests := []struct {
+		name    string
+		spec    reviewprs.Spec
+		reviews []string
+		want    bool
+		// warned is whether the answer comes with the warning that it rests
+		// on any review.
+		warned bool
+	}{
+		{
+			name:    "only reviews by me before the claim",
+			spec:    claimed("before", 1),
+			reviews: []string{page(byAt("me", "User", "APPROVED", before), byAt("me", "User", "APPROVED", before.Add(time.Minute)))},
 		},
-	})
-
-	got, err := reviewprs.VerifyPosted(t.Context(), c, specs)
-	if err != nil {
-		t.Fatalf("VerifyPosted: %v", err)
+		{
+			name:    "a review by me after the claim, earlier ones present",
+			spec:    claimed("again", 2),
+			reviews: []string{page(byAt("me", "User", "APPROVED", before), byAt("me", "User", "COMMENTED", after))},
+			want:    true,
+		},
+		{
+			name:    "a review by me after the claim, no earlier one",
+			spec:    claimed("first", 3),
+			reviews: []string{page(byAt("someone", "User", "APPROVED", before), byAt("me", "User", "COMMENTED", after))},
+			want:    true,
+		},
+		{
+			name:    "a review by me in the second the claim was taken",
+			spec:    claimed("exact", 4),
+			reviews: []string{page(byAt("me", "User", "COMMENTED", epoch))},
+			want:    true,
+		},
+		{
+			name:    "a review by me after the claim, on the second page",
+			spec:    claimed("multi", 5),
+			reviews: []string{page(byAt("someone", "User", "APPROVED", after)), page(byAt("me", "User", "COMMENTED", after))},
+			want:    true,
+		},
+		{
+			// A draft only its author can see, left by a POST with no event.
+			name:    "only a pending review by me",
+			spec:    claimed("pending", 6),
+			reviews: []string{page(by("me", "User", "PENDING"))},
+		},
+		{
+			name:    "a review by somebody else after the claim, mine before it",
+			spec:    claimed("others", 7),
+			reviews: []string{page(byAt("me", "User", "APPROVED", before), byAt("someone", "User", "APPROVED", after), byAt("copilot", "Bot", "COMMENTED", after))},
+		},
+		{
+			name:    "a review by me with no submission time",
+			spec:    claimed("untimed", 8),
+			reviews: []string{page(by("me", "User", "COMMENTED"))},
+		},
+		{
+			name:    "no claim time, a review by me",
+			spec:    bare("mine", 10),
+			reviews: []string{page(byAt("me", "User", "APPROVED", before))},
+			want:    true,
+			warned:  true,
+		},
+		{
+			name:    "no claim time, no review by me",
+			spec:    bare("theirs", 11),
+			reviews: []string{page(byAt("someone", "User", "APPROVED", after), byAt("me", "User", "PENDING", after))},
+		},
+		{
+			name: "no claim time, no reviews at all",
+			spec: bare("none", 12),
+		},
 	}
 
-	want := reviewprs.Verification{Results: []reviewprs.Result{
-		{Owner: "acme", Repo: "foo", Number: 100, Posted: true},
-		{Owner: "acme", Repo: "bar", Number: 101},
-		{Owner: "acme", Repo: "baz", Number: 102},
-		{Owner: "acme", Repo: "multi", Number: 300, Posted: true},
-		{Owner: "acme", Repo: "pending", Number: 400},
-	}}
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("VerifyPosted (-want +got):\n%s", diff)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			key := fmt.Sprintf("%s/%s/%d", tc.spec.Owner, tc.spec.Repo, tc.spec.Number)
+			_, c := serve(t, fixtures{login: "me", reviews: map[string][]string{key: tc.reviews}})
+
+			got, err := reviewprs.VerifyPosted(t.Context(), c, []reviewprs.Spec{tc.spec})
+			if err != nil {
+				t.Fatalf("VerifyPosted: %v", err)
+			}
+			want := []reviewprs.Result{{Owner: tc.spec.Owner, Repo: tc.spec.Repo, Number: tc.spec.Number, Posted: tc.want}}
+			if diff := cmp.Diff(want, got.Results); diff != "" {
+				t.Errorf("VerifyPosted results (-want +got):\n%s", diff)
+			}
+			if got.Degraded {
+				t.Error("VerifyPosted degraded, want not")
+			}
+			if tc.warned {
+				if len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], tc.spec.String()) {
+					t.Errorf("VerifyPosted warnings = %q, want one line naming %s", got.Warnings, tc.spec)
+				}
+			} else if len(got.Warnings) != 0 {
+				t.Errorf("VerifyPosted warnings = %q, want none", got.Warnings)
+			}
+		})
 	}
 }
 
@@ -348,13 +432,13 @@ func TestVerifyPostedDegrades(t *testing.T) {
 
 	_, c := serve(t, fixtures{
 		login:       "me",
-		reviews:     map[string][]string{"acme/foo/100": {page(by("me", "User", "COMMENTED"))}},
+		reviews:     map[string][]string{"acme/foo/100": {page(byAt("me", "User", "COMMENTED", epoch.Add(time.Minute)))}},
 		failReviews: "acme/dead/200",
 	})
 
 	got, err := reviewprs.VerifyPosted(t.Context(), c, []reviewprs.Spec{
-		{Owner: "acme", Repo: "foo", Number: 100},
-		{Owner: "acme", Repo: "dead", Number: 200},
+		{Owner: "acme", Repo: "foo", Number: 100, Claim: "x", TakenAt: epoch},
+		{Owner: "acme", Repo: "dead", Number: 200, Claim: "y", TakenAt: epoch},
 	})
 	if err != nil {
 		t.Fatalf("VerifyPosted: %v", err)

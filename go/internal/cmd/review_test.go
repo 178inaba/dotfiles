@@ -1,11 +1,78 @@
 package cmd
 
 import (
+	"bytes"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/178inaba/dotfiles/go/internal/ghapi"
+	"github.com/178inaba/dotfiles/go/internal/ghapi/ghapitest"
 	"github.com/178inaba/dotfiles/go/internal/reviewprs"
 )
+
+// TestReviewVerifyComparesWithTheClaimReleased drives `ccx review verify` on a
+// re-review request: the only review by this user predates the claim named, so
+// the answer is no only if the claim time Release reads reaches VerifyPosted.
+// Not parallel, for the reason TestCloneOptionsDataHome is not.
+func TestReviewVerifyComparesWithTheClaimReleased(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("CLAUDE_PID", "")
+
+	taken := time.Now().UTC().Add(-10 * time.Minute)
+	path, err := reviewprs.ClaimPath(state, "acme", "foo", 1)
+	if err != nil {
+		t.Fatalf("ClaimPath: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	claim := fmt.Sprintf(`{"owner":"acme","repo":"foo","number":1,"pid":0,"session_id":"s1","taken_at":%q,"token":"TOKEN"}`,
+		taken.Format(time.RFC3339Nano))
+	if err := os.WriteFile(path, []byte(claim), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/user":
+			fmt.Fprint(w, `{"login":"me"}`)
+		case "/repos/acme/foo/pulls/1/reviews":
+			fmt.Fprintf(w, `[{"state":"APPROVED","submitted_at":%q,"user":{"login":"me","type":"User"}}]`,
+				taken.Add(-time.Hour).Format(time.RFC3339))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	deps := Deps{NewClient: func() (*ghapi.Client, error) { return ghapitest.New(t, h), nil }}
+
+	var out, errOut bytes.Buffer
+	if code := run(t.Context(), []string{"review", "verify", "acme/foo#1@TOKEN"}, strings.NewReader(""), &out, &errOut, deps); code != 0 {
+		t.Fatalf("`ccx review verify` = %d, want 0: %s", code, errOut.String())
+	}
+
+	var got reviewprs.Verification
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("output %s: %v", out.String(), err)
+	}
+	want := reviewprs.Verification{Results: []reviewprs.Result{{Owner: "acme", Repo: "foo", Number: 1}}, Warnings: []string{}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("`ccx review verify` (-want +got):\n%s", diff)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the claim named is still there: %v", err)
+	}
+}
 
 // TestCloneOptionsDataHome pins where the review workspace goes. Not parallel,
 // and the reason this lives here rather than in reviewprs: t.Setenv changes the

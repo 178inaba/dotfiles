@@ -722,9 +722,8 @@ fails when there is no state directory to keep claims in.`,
 	"review verify": {
 		intro: `Check that this user's review reached each pull request.
 
-The same judgement ` + "`ccx review pending`" + ` makes, asked from the other end: a
-subagent that reported posting a review and did not would otherwise leave the
-loop believing the work was done.
+A subagent that reported posting a review and did not would otherwise leave
+the loop believing the work was done.
 
 Each argument names one pull request as <owner>/<repo>#<number>, and may add
 @<claim> — the claim ` + "`ccx review pending --claim`" + ` handed out for it.
@@ -734,7 +733,12 @@ posted or not. A pull request whose claim is no longer the one named — taken
 over since, by another session or by this one after the claim went stale —
 keeps its claim, and the argument is reported in warnings. An argument with no
 @<claim> releases nothing, and is reported in warnings when its pull request
-has a live claim.`,
+has a live claim.
+
+posted counts only a review submitted at or after the claim named was taken,
+so an earlier review on a pull request whose author asked this user again does
+not count. An argument with no claim time — no @<claim>, or a claim that was
+not the stored one — falls back to any review, as posted describes.`,
 		blocks:   []block{prints(reflect.TypeFor[reviewprs.Verification]())},
 		statuses: with(),
 	},

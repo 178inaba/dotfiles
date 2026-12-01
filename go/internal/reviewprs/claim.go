@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -222,18 +223,23 @@ func writeClaim(path string, c claim) error {
 // Release removes the claim each spec names and returns a warning for each one
 // it could not or would not remove.
 //
+// It returns the specs in the order given, each carrying in TakenAt the time
+// of the claim it named when that claim was the stored one, and zero
+// otherwise: the claim time is read under the same lock as the token it
+// matched, so it belongs to the claim this run took.
+//
 // A claim is removed only while it is still the one named. A pull request taken
 // over since — by another session, or by this one after its own claim went
 // stale — carries a different claim, which is left in place. A spec that names
 // no claim releases nothing, and says so when its pull request has a live
 // claim: a claim whose token was lost on the way would otherwise stay until it
 // went stale without anyone hearing of it.
-func Release(o ClaimOptions, specs []Spec) []string {
-	var named []Spec
+func Release(o ClaimOptions, specs []Spec) ([]Spec, []string) {
+	var named []int
 	var warnings []string
-	for _, s := range specs {
+	for i, s := range specs {
 		if s.Claim != "" {
-			named = append(named, s)
+			named = append(named, i)
 			continue
 		}
 		// Read only, as a pending without --claim reads: nothing is released
@@ -250,15 +256,17 @@ func Release(o ClaimOptions, specs []Spec) []string {
 		}
 	}
 	if len(named) == 0 {
-		return warnings
+		return specs, warnings
 	}
 
 	release, err := lockClaims(o.StateHome)
 	if err != nil {
-		return append(warnings, fmt.Sprintf("no claim was released: %v", err))
+		return specs, append(warnings, fmt.Sprintf("no claim was released: %v", err))
 	}
 	defer release()
-	for _, s := range named {
+	out := slices.Clone(specs)
+	for _, i := range named {
+		s := out[i]
 		path, c, err := o.lookup(s.Owner, s.Repo, s.Number)
 		if err != nil {
 			warnings = append(warnings, err.Error())
@@ -271,9 +279,12 @@ func Release(o ClaimOptions, specs []Spec) []string {
 			warnings = append(warnings, fmt.Sprintf("left %s on %s in place: it is not the claim named", c, s))
 			continue
 		}
+		// Known from the read that matched the token, so a removal that
+		// fails below does not lose it.
+		out[i].TakenAt = c.TakenAt
 		if err := os.Remove(path); err != nil {
 			warnings = append(warnings, fmt.Sprintf("failed to release the claim on %s: %v", s, err))
 		}
 	}
-	return warnings
+	return out, warnings
 }
