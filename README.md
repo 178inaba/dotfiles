@@ -25,9 +25,10 @@ $ slio auth login
 the packages listed in the `Makefile`, fetches the golangci-lint version
 `go/.tool-versions` pins, and builds `ccx` and the `gh` shim — see `Makefile` and
 `Brewfile` for what each step does and why. After upgrading herdr some other way,
-`make herdr-skill` rewrites the skill on its own. `zsh -l` must come before the `auth login` commands: it is
-what puts the just-installed `gh`, `atlio`, `rdsh` and `slio` on `PATH`
-(`zsh/.zprofile` only takes effect in a shell started after `stow`).
+`make herdr-skill` rewrites the skill on its own. `zsh -l` must come before the
+`auth login` commands: it is what puts the just-installed `gh`, `atlio`, `rdsh`
+and `slio` on `PATH` (`zsh/.zprofile` only takes effect in a shell started after
+`stow`).
 
 ### Claude Code plugins
 
