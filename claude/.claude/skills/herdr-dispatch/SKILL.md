@@ -1,6 +1,6 @@
 ---
 name: herdr-dispatch
-description: herdr で子の Claude Code セッションを起動して作業を任せるときの運用判断（子の命名・渡す指示・監視・通知後の対応範囲・完了後の片付け）。ユーザーが herdr で新しいエージェント / セッションを立ち上げて作業させることを求めたときに使用
+description: herdr で子の Claude Code セッションを起動して作業を任せるときの運用判断（子の命名・配置・渡す指示・監視・通知後の対応範囲・完了後の片付け）。ユーザーが herdr で新しいエージェント / セッションを立ち上げて作業させることを求めたときに使用
 ---
 
 # /herdr-dispatch
@@ -11,6 +11,10 @@ description: herdr で子の Claude Code セッションを起動して作業を
 
 - Issue 番号があれば `issue-<番号>`
 - 無ければ作業を表す名前
+
+## 子の配置
+
+子は親のタブを分割せず、現在のワークスペースに新しいタブを作って起動する。`herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label <子の名前> --no-focus` が返す `.result.root_pane` を `herdr agent start` の `--pane` に渡し、`.result.tab` の ID を片付けまで控えておく。
 
 ## 子に渡す指示
 
@@ -41,4 +45,4 @@ Issue 起票などの壁打ちでは、既定は親が中継する。子の質�
 ## 完了後
 
 - マージは親が行わない
-- マージ後は子のペインを閉じてから、Skill ツールで `cleanup-merged` を起動する（ペインが開いている間は子の worktree が使用中として残る）
+- マージ後は子のタブを `herdr tab close <タブ ID>` で閉じてから、Skill ツールで `cleanup-merged` を起動する（ペインが開いている間は子の worktree が使用中として残る）
