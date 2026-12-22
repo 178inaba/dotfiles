@@ -232,7 +232,6 @@
   "outputStyle": "Concise",
   "language": "japanese",
   "feedbackSurveyRate": 0,
-  "advisorModel": "fable",
   "tui": "fullscreen",
   "preferredNotifChannel": "notifications_disabled",
   "agentPushNotifEnabled": true,
