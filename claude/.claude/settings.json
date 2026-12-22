@@ -232,13 +232,16 @@
   "outputStyle": "Concise",
   "language": "japanese",
   "feedbackSurveyRate": 0,
-  "tui": "fullscreen",
-  "preferredNotifChannel": "notifications_disabled",
-  "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true,
   "modelSettings": {
     "claude-opus-5-6": {
       "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
     }
-  }
+  },
+  "tui": "fullscreen",
+  "preferredNotifChannel": "notifications_disabled",
+  "agentPushNotifEnabled": true,
+  "skipAutoPermissionPrompt": true
 }
