@@ -35,7 +35,7 @@ jobs:
       # golangci-lint は自身のビルドに使われた Go より新しい go ディレクティブを拒否する
       # ので、go 1.27 のモジュールには 1.27 でビルドされたリリースが要る（1.26 ビルドは
       # "can't load config" で落ちる）
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
           version-file: .tool-versions
           working-directory: go
