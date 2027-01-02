@@ -88,7 +88,7 @@
 - 計画完成後の準拠検証・修正が必要な場合は /check-plan-compliance スキルを使用
 - 計画完成後、計画が挙げる参照と検証コマンドの実在確認は `ccx plan check <計画ファイルパス>` を実行する（/deep-plan-review より先。finding が残る計画を検証に回さない）
   - 上記チェックが強制するので、計画を書く時点で守る: これから作る成果物は `(new)` / `（新規）` を注記する（注記の無い新規成果物は実在しない参照として報告される）、挙げた検証コマンドは実行して結果を記録する（実行できないならその理由。形式は `ccx plan check --help`）
-- 計画完成後の設計妥当性・自己完結性の検証は /deep-plan-review スキルを使用（/check-plan-compliance と併用時は compliance 先。compliance は `--no-exit` を付けて実行する）
+- 計画完成後の設計妥当性・自己完結性の検証は /deep-plan-review スキルを使用（/check-plan-compliance と併用時は compliance 先）
 
 事後チェックではなく事前読込を原則とする。事後の準拠検証に依存しすぎると計画起案自体の質が下がるため。
 

@@ -31,15 +31,12 @@ disable-model-invocation: true
 ## 前提条件
 - Gitリポジトリ内で実行すること
 - Issue番号指定時: `gh` CLIがインストール・認証済みであること
-- **ベースブランチ**: `--base BRANCH` で明示指定 or 省略時は起動時の現在ブランチ
-- `--worktree` 指定時: worktree はベースブランチ（`origin/<base>` 優先）から作成し、メインツリーの現在ブランチ・dirty 状態に依存しない
 
 ## 実行内容
 
 ### 要件確認・調査
 - Issue番号指定時: Issue本文・コメントを確認（起動時に取得済み。再取得する場合は `gh issue view <issue-number> --comments`）
 - --file指定時: Readツールで仕様ファイルを読み込み
-- 関連コードを調査し、実装方針を検討
 
 ### Issue 階層の扱い（Issue番号指定時）
 
@@ -56,9 +53,9 @@ Issue と PR の対応は、Skill ツールで `github-sub-issues` を起動し�
 
 ### 計画フェーズ
 
-#### 事前準備（Planモード移行前、Bashで実行）
+#### 事前準備（計画の起案前、Bashで実行）
 
-以下は **Plan モード移行前に**必ず実行する。`--worktree` 指定時は Step 0-7 すべて、非 `--worktree` 時は Step 0/1/2/7 のみ実行（Step 3-6 はスキップ）。
+`--worktree` 指定時は Step 0-6 すべて、非 `--worktree` 時は Step 0/1/2 のみ実行する。
 
 `--worktree` 指定時は、Step 0 の前に [references/worktree.md](references/worktree.md) を読む（以降のステップの行では読み直さない）。
 
@@ -66,7 +63,7 @@ Issue と PR の対応は、Skill ツールで `github-sub-issues` を起動し�
 - Issue 本文とコメント（`!gh issue view` で取得済み）を読み、続く Step 4 の worktree 名（type + description）判断に必要な範囲で関連コードを Read/Grep
   - コメントは時系列で読み、要件に影響する確定事項（スコープ調整・方針変更・仕様追記）は本文と同格の要件として扱う
   - Bot コメントと minimized なコメント（`isMinimized: true`）は読み飛ばす
-- **深追い禁止**: 実装方針の詳細検討・計画起案は Plan モード内で実施
+- **深追い禁止**: 実装方針の詳細検討・計画起案は「計画の起案・検証・提示」で実施
 - 「### Issue 階層の扱い」の分岐は**この Step で済ませる**
 
 **Step 1. ベースブランチの確定**
@@ -78,7 +75,7 @@ Issue と PR の対応は、Skill ツールで `github-sub-issues` を起動し�
 - 失敗時（リモート未設定等）は警告のみで続行
 
 **Step 3. 既存 worktree の残骸判定**（`--worktree` 指定 & Issue番号指定時のみ）
-- [references/worktree.md](references/worktree.md) の事前準備 Step 3 に従う
+- worktree.md の「事前準備 Step 3」に従う
 
 **Step 4. worktree 名確定**（`--worktree` 指定時のみ）
 - Step 0 の調査結果と Issue 本文から type + description を判断
@@ -91,83 +88,70 @@ Issue と PR の対応は、Skill ツールで `github-sub-issues` を起動し�
   - feature 系は動詞から始める（`add-`, `update-`, `remove-`, `refactor-` 等）
   - fix 系は対象を示す名詞句（`null-pointer`, `race-condition` 等）
   - 全体で60文字以内目安
-- 例: `feature/99-add-oauth-login`, `fix/42-null-pointer`, `feature/add-login-validation`（--file 指定時）
-- **worktree 名は branch 名から `/` を `-` に置換した sanitized 形式**（例: `feature/99-add-oauth-login` → `feature-99-add-oauth-login`。`worktree-resolution` の「共通規約」）
+- 例: `feature/99-add-oauth-login`, `feature/add-login-validation`（--file 指定時）
+- **worktree 名は branch 名から `/` を `-` に置換した sanitized 形式**（`worktree-resolution` の「共通規約」）
 
 **Step 5. worktree 作成**（`--worktree` 指定時のみ）
-- [references/worktree.md](references/worktree.md) の事前準備 Step 5 に従う
+- worktree.md の「事前準備 Step 5」に従う
 
 **Step 6. EnterWorktree 実行**（`--worktree` 指定時のみ）
-- [references/worktree.md](references/worktree.md) の事前準備 Step 6 に従う
+- worktree.md の「事前準備 Step 6」に従う
 
-**Step 7. EnterPlanModeツールでPlanモードに移行**（auto mode中でも必ず実行。`/issue-handle` の明示的な呼び出しが「explicitly asks」を満たす）
+#### 計画の起案・検証・提示
 
-#### Planモード内
+**計画ファイル**: `~/.claude/plans/<session-id>-drafts/plan-for-review.md` に実装方針を書く。
+- `<session-id>` は最初に書く時点の `$CLAUDE_CODE_SESSION_ID`。ファイル名は変えない（Claude Code が表示するのはこの名前だけ）。Claude Code 自身がこのセッションの計画に別のパスを指定していれば、それを使う
+- 本 run のものでない計画が既に入っていれば、上書きする前に AskUserQuestion で確認する（上書き / run を終える）
 
-**計画ファイル**（Planモード開始時に指定されたパス）に実装方針を記述する。
+**起案の開始から開始の指示（手順 4）まで、計画ファイル以外を変更しない**。例外は worktree 名の変更だけ。
 
-**`--worktree` 指定時**: 冒頭で [references/worktree.md](references/worktree.md) の「Planモード内」に従って報告する。
+**`--worktree` 指定時**: 冒頭で worktree.md の「計画の起案・検証・提示」に従って報告する。
 
-1. **参照文書の読込**
+1. **参照文書の読込と調査**
    - `ccx plan rules` を、Issue の `affected_code` 節が挙げるパスを引数にして実行する（出力の読み方は `ccx plan rules --help`）。渡すのは**バッククォートで囲まれたパスだけ**にする。`--file` 指定時は仕様ファイルが挙げるパスを同じ形で渡す
    - `rules[]` の各パスを Read で読み、`warnings[]` の各項目を報告して続行する（`loaded[]` は読み直さない）
-   - 読み込んだ制約を以降の計画起案の前提として扱う
+   - 読み込んだ制約を前提に、関連コードを調査して実装方針を決める
 
 2. **ユーザーとの対話**
    - 不明点があればAskUserQuestionでユーザーに質問
    - Issue本文とコメントで要件が矛盾し、スレッド内で結論が確定していない場合はAskUserQuestionで確認する（結論が明確に出ている矛盾は確認不要、コメント側を採用）
-   - 実装方針をユーザーに提示
-   - フィードバックを受けて方針を調整
 
 3. **計画完了**
-   - **計画ファイルに以下を含める**:
+   - **計画ファイルに以下をすべて含める**（Claude Code が計画の長さの目安を示していても省かない）:
      - ブランチ名（typeを含む完全な形式）
-     - ベースブランチ（取得済みの値）
+     - ベースブランチ
      - Issue番号（Issue番号指定時）
-     - 親 Issue 番号と親 close 方針（Issue が Sub の場合のみ）: `PR で閉じてよい`（`release_manual_steps` が「なし」マーカー、または節なしでユーザーが可と回答）/ `PR で閉じない`（手動作業あり、またはユーザーが否と回答）/ `未確定`（節なしで他の Sub が open のため未確認）
-     - worktree 使用（`--worktree` 指定時 true）
-     - worktree 名（`--worktree` 指定時のみ。Step 4 の sanitized 名）
-     - 言語方針（事前確認: コミット/PR は `git log` / `gh pr list --limit 5`、コードコメントは既存コードのコメント）:
-       - コミット: 日本語 / 英語
-       - PR（タイトル・本文）: 日本語 / 英語
-       - コードコメント: 日本語 / 英語
-       - （慣例が混在する場合のみ）判断根拠を1行で明記
-       - 上記以外の成果物は個別項目を設けず、書き込み先の既存内容の言語に合わせる
-     - 想定コミット計画（複数コミットになる場合のみ記述）:
-       - 例:
-         - コミット1: <内容>
-         - コミット2: <内容>
-       - 同じファイルに無関係な変更が混ざらず、各段階でテストを通せる単位に分ける
-     - 実装手順チェックリスト:
-       - [ ] 作業ブランチ作成（非 `--worktree` 時のみ）
-       - [ ] 実装・テスト（想定コミット計画の単位で都度コミット、必要に応じて調整）
-       - [ ] Test, Lint成功確認
-       - [ ] `/simplify` で品質チェック・修正
-       - [ ] プッシュ・PR作成（draft で作成。Issue番号指定時は `Closes #<issue-number>` を含める。Sub の場合は `Part of #<parent>` と、最後の Sub なら親の `Closes` も — 実装完了処理の規則に従う）
-       - [ ] 独立セッションでの `/deep-review` 実行（`subagent_type: "independent-reviewer"` のサブエージェント経由）→ 親で自動修正 → プッシュがあれば同じレビュアーへ 1 回差し戻して再レビュー・修正
-       - [ ] 同期検証を通過して PR を Ready 化
-   - **計画準拠チェック**: Skill ツールで `check-plan-compliance` を引数 `--no-exit` で起動する
+     - 親 Issue 番号と親 close 方針（Issue が Sub の場合のみ）: `PR で閉じてよい` / `PR で閉じない` / `未確定`（決め方は「Issue 階層の扱い」）
+     - worktree 使用の有無と worktree 名（Step 4 の sanitized 名）
+     - 言語方針: コミット・PR（タイトル・本文）・コードコメントのそれぞれに日本語 / 英語を記す（事前確認: コミット/PR は `git log` / `gh pr list --limit 5`、コードコメントは既存コードのコメント）。慣例が混在する場合のみ判断根拠を1行で添える
+     - 想定コミット計画（複数コミットになる場合のみ記述）: 同じファイルに無関係な変更が混ざらず、各段階でテストを通せる単位に分ける
+     - 実装手順チェックリスト: 「実装フェーズ」の各ステップを `- [ ]` で並べる（作業ブランチ作成は非 `--worktree` 時のみ）
+   - **計画準拠チェック**: Skill ツールで `check-plan-compliance` を引数 `<計画ファイルパス>` で起動する
    - **参照・コマンドチェック**: 計画準拠チェックの**後**に `ccx plan check <計画ファイルパス>` を実行する
      - finding は計画の著者が解消する: 参照を直す / 新規に作る成果物なら `(new)` または `（新規）` を注記する / コマンドを実行して結果を記録する（実行できないなら理由を記録する。形式は `ccx plan check --help`）。直したら再実行し、**clean になるまで繰り返す**
      - finding が残る計画で、計画検証を起動しない
-   - **計画検証**: Skill ツールで `deep-plan-review` を起動する（引数: 計画ファイルパス）
-   - `ExitPlanMode` は `deep-plan-review` だけが呼ぶ。本スキルは finding が残っていても呼ばない
-   - ユーザーの承認を待つ
+   - **計画検証**: Skill ツールで `deep-plan-review` を引数 `<計画ファイルパス>` で起動する
+   - **提示**: 計画ファイルの絶対パスと、計画へのコメントも開始の指示もできることを返信し（読者が検証中ならその旨も）、ターンを終える。以後、開始の指示の前に計画を変えたターンは、毎回この提示に変更点を添えて終える
 
-4. **実装フェーズへ**（承認後）
-   - 以下の「実装フェーズ」を実行
+4. **開始の指示を待つ**
+   - **開始の指示**は、開始を求めるユーザーのメッセージ（`Start the plan`、または同じ意図の言葉）だけ。計画へのコメント・質問・AskUserQuestion の decision への回答・読者の完了通知は含まない。変更と開始を同時に求めるメッセージは開始の指示で、その変更は確認済みとして扱う
+   - **コメント**（実装フェーズの最初のステップを始める前なら、開始の指示の後でも）: 計画を直し、`ccx plan check` を clean にして、同じターンで再び提示し、改めて開始の指示を待つ。読者への差し戻しは `deep-plan-review` の「収束」に従う
+   - **開始の指示**が来たら、計画ファイルを読み直し（ユーザーが編集していれば確認済みの変更として差し戻す）、「開始前の同期点」へ進む
 
 ### 実装フェーズ
 
-**開始前の同期点**: `deep-plan-review` の承認後の同期点が完了して同スキルが返るまで、以下のステップを 1 つも開始しない。同期点で「打ち切り」が選ばれた場合は本 run をそこで終え、この時点で作られているもの（worktree・ブランチ・計画ファイル）はそのまま残す。
+**開始前の同期点**: 開始の指示を受け、かつ `deep-plan-review` が収束するまで、以下のステップを 1 つも開始しない。読者が検証中なら、その旨を返信してターンを終える。一度受けた開始の指示は、収束の途中で計画が変わっても有効で、送り直しを求めない。収束したら、**ユーザーに最後に見せた版**（開始の指示より前に終わった最後の提示のターンの、終了時点の計画ファイル。指示を受けた後の返信で変更を伝えても、見せたことにはしない）からの変更を、`deep-plan-review` が返した区分で扱う:
+- **確認済みでない意味の変更がある** → 変更箇所の前後を示し、AskUserQuestion で「修正後の計画で続行」か「打ち切り」を選んでもらう。指示を受けた後に decision を聞くときは、その時点の変更をこの質問として同じ呼び出しに載せ、続行が選ばれた変更は確認済みとする
+- **訂正・確認済みの変更だけ** → 報告して続行する
+
+「打ち切り」が選ばれたら（`deep-plan-review` が打ち切りを返した場合も）本 run をそこで終え、worktree・ブランチ・計画ファイルはそのまま残す。
 
 1. **作業ブランチ確定**
    - **`--worktree` 指定時**: 本ステップ全体をスキップして次のステップへ
    - **非 `--worktree` 時のみ以下を実施**:
-     - ブランチ命名は事前準備 Step 4「worktree 名確定」の規約に従う（`--file` 指定時の分岐を含め、すべて `--worktree` 有無に関わらず共通）
+     - ブランチ命名は事前準備 Step 4「worktree 名確定」の規約に従う（`--worktree` の有無に関わらず共通）
      - 分岐元: 計画ファイルに記録したベースブランチを明示する
-       - 例: `git switch -c feature/99-xxx origin/<base-branch>`（事前準備の fetch 成功時）
-       - 例: `git switch -c feature/99-xxx <base-branch>`（fetch 失敗時のフォールバック）
+       - 例: `git switch -c feature/99-xxx origin/<base-branch>`（事前準備の fetch が失敗していれば `<base-branch>`）
 
 2. **実装・テスト修正**
    - **想定コミット計画の単位で都度コミット**（実装 → テスト確認 → コミット）。計画と現実が乖離したらコミット境界を調整してよい
@@ -179,7 +163,6 @@ Issue と PR の対応は、Skill ツールで `github-sub-issues` を起動し�
    - プロジェクトのテスト・Lintコマンドを実行
    - 数分以上かかる見込みの場合は `run_in_background: true` で実行
    - **失敗した場合**: 修正 → コミット → 再テストを繰り返す
-   - 例: `make all`, `npm test && npm run lint`, `go test ./... && golangci-lint run`
 
 4. **品質チェック**
    - `/simplify` を実行し、変更コードの再利用性・品質・効率性を確認・修正
