@@ -1,6 +1,6 @@
 # `--worktree` の差分
 
-引数に `--worktree` がある実行が読む。SKILL.md の事前準備・Planモード内・注意事項に対する差分を持つ。
+引数に `--worktree` がある実行が読む。SKILL.md の「事前準備」「計画の起案・検証・提示」「注意事項」に対する差分を持つ。
 
 ## 事前準備 Step 3
 
@@ -8,7 +8,7 @@
   ```bash
   ccx worktree detect <issue-number> --base <base-branch>
   ```
-- `status: none` / `removed` → Step 4 へ進む（`removed` は Plan モード冒頭の報告に併記する）
+- `status: none` / `removed` → Step 4 へ進む（`removed` は「計画の起案・検証・提示」冒頭の報告に併記する）
 - `status: kept` → **停止**し、`worktree_path`・`branch`・`reason` を報告してユーザー判断を仰ぐ
 - 非ゼロ exit → stderr を提示して停止
 
@@ -29,15 +29,19 @@
 - `EnterWorktree(path: <worktree_path>)` で session を worktree に切り替える（`<worktree_path>` は Step 5 の出力値。`name:` を使わない規約は `worktree-resolution` の「共通規約」）
 - **失敗時のリカバリ**: Step 5 で作成した worktree・branch を片付けて（`git worktree remove <worktree_path>` + `git branch -D <branch>`）、ユーザーに失敗を通知して abort する
 
-## Planモード内
+## 計画の起案・検証・提示
 
-Plan モード冒頭でユーザーに 1 行報告する（Step 3 が `removed` だった場合は括弧内に「Issue の残骸 worktree `<worktree_path>` を削除済み」を併記する）。
+冒頭でユーザーに 1 行報告する（Step 3 が `removed` だった場合は括弧内に「Issue の残骸 worktree `<worktree_path>` を削除済み」を併記する）。
 
 ```
 作業 worktree を作成し、branch `<branch>` で作業します（事前準備で完了済）。名前を変更したい場合はご指摘ください。
 ```
 
-名前変更を希望されたら worktree 破棄 → 再作成で対応する: Plan モードを抜けて `ExitWorktree(action: "keep")` でメインツリーへ戻り、Step 6 の失敗時リカバリと同じ手順で破棄 → Step 4-6 を新しい名前で再実行 → 改めて EnterPlanMode。
+名前変更を希望されたら、次の順で対応する:
+
+1. 読者が検証中なら、その結果が届くまで待つ
+2. `ExitWorktree(action: "keep")` でメインツリーへ戻り、Step 6 の失敗時リカバリと同じ手順で破棄 → Step 4-6 を新しい名前で再実行する
+3. 計画ファイル（パスは変わらない）のブランチ名・worktree 名を更新し、SKILL.md の手順 4 の「コメント」と同じ手順で再び提示する。読者への差し戻しには新しい worktree の絶対パスを書く
 
 ## 注意事項
 
